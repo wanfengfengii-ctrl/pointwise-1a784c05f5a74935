@@ -75,6 +75,14 @@ CREATE TABLE IF NOT EXISTS closeouts (
     session_id TEXT NOT NULL UNIQUE REFERENCES sessions,
     snapshot TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS blank_proposals (
+    session_id TEXT PRIMARY KEY REFERENCES sessions,
+    beat TEXT NOT NULL,
+    proposal_id TEXT NOT NULL UNIQUE,
+    proof_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('accepted', 'ready', 'taken')),
+    take_id TEXT
+);
 COMMIT;
 '''
 

@@ -139,6 +139,29 @@ class LocalStudio:
     def archive(self, session_id, status=200):
         return self.record('/closeouts', {'session_id': session_id}, status)
 
+    def blank_prepare(self, session_id, beat, proposal_id, status=200):
+        return self.record(
+            '/blank-beats/prepare',
+            {'session_id': session_id, 'beat': beat, 'proposal_id': proposal_id},
+            status,
+        )
+
+    def blank_confirm(self, proposal_id, request_id, status=200):
+        return self.receiver(
+            '/blank-beats/confirm',
+            {'proposal_id': proposal_id, 'request_id': request_id},
+            status,
+        )
+
+    def blank_proposal(self, proposal_id, status=200):
+        return self.receiver('/blank-beats/' + proposal_id, status=status)
+
+    def blank_session(self, session_id, status=200):
+        return self.receiver('/blank-beats/session/' + session_id, status=status)
+
+    def port(self, role):
+        return int(self.urls[role].rsplit(':', 1)[1])
+
     def read_archive(self, archive_id, status=200):
         return self.record(f'/archives/{archive_id}', status=status)
 

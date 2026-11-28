@@ -28,8 +28,8 @@ def require_beat(value, field='beat'):
     return value
 
 
-def freeze_take_origin(session_id, beat, proof_id, binding):
-    return TakeOrigin(session_id, beat, new_identifier('take'), proof_id, binding)
+def freeze_take_origin(session_id, beat, proof_id, binding, take_id=None):
+    return TakeOrigin(session_id, beat, take_id or new_identifier('take'), proof_id, binding)
 
 
 def take_origin_key(session_id, beat, take_id):

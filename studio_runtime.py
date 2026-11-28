@@ -19,8 +19,7 @@ def make_server(role, db, port=0, peer_url=None):
         http_service.initialize_production_store(db)
     else:
         http_service.initialize_listen_store(db)
-    server = http_service.StudioHTTPServer(role, db, port)
-    server.peer_url = peer_url
+    server = http_service.StudioHTTPServer(role, db, port, peer_url)
     server.RequestHandlerClass = RuntimeHandler
     return server
 

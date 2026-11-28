@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 
 from studio.archive.program import ProgramEntry
-from studio.record.provenance import TakeOrigin
 from studio.session.production_store import StudioError
 
 
@@ -11,7 +10,7 @@ class CloseoutManifest:
     proof_id: str
     beats: tuple[int, ...]
     program: tuple[int, ...]
-    origins: tuple[TakeOrigin, ...]
+    origins: tuple[dict, ...]
 
     def as_dict(self):
         return {
@@ -19,7 +18,7 @@ class CloseoutManifest:
             'proof_id': self.proof_id,
             'beats': list(self.beats),
             'program': list(self.program),
-            'origins': [origin.as_dict() for origin in self.origins],
+            'origins': [dict(origin) for origin in self.origins],
         }
 
 
@@ -29,8 +28,10 @@ def validate_manifest_alignment(manifest):
     previous_beat = 0
     for beat, origin in zip(manifest.beats, manifest.origins):
         if (
-            beat <= previous_beat or origin.beat != beat
-            or origin.session_id != manifest.session_id or origin.proof_id != manifest.proof_id
+            beat <= previous_beat or origin.get('beat') != beat
+            or origin.get('session_id') != manifest.session_id
+            or origin.get('proof_id') != manifest.proof_id
+            or origin.get('kind') not in (None, 'blank')
         ):
             raise StudioError(500, 'archive_alignment_failure')
         previous_beat = beat

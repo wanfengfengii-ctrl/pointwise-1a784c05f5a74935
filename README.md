@@ -11,6 +11,13 @@ python3 -B check_project.py
 python3 -B demo.py
 ```
 
+指定拍留白另见 `BLANK_BEAT.md`。完整核验与演示在保留原回归之外还覆盖留白两种先后、失答续办和共同出处。
+
+```sh
+python3 -B verify_all.py
+python3 -B demo_all.py
+```
+
 日常使用时分别启动两个本机服务。数据库路径的父目录应已存在。服务监听 `127.0.0.1`，通过 `READY` 行报告实际端口。端口 `0` 表示自动分配。重复启动会保留库内用户数据、正式编号和接收记录。样例仅由演示显式录入独立临时库。
 
 ```sh
@@ -48,19 +55,25 @@ JSON 请求正文采用 UTF-8，单次最多 64 KiB。成功返回 `200`，返�
 | `GET /sessions/{session_id}` | 读取冻结校样引用、初始绑定和封录状态。 |
 | `POST /routes` | `session_id`、`binding`，其中 `binding` 是左右标签到本场席位的映射。返回 `effective_beat`。换位可把两路交给同一席，未落拍的同一生效边界可重设。 |
 | `POST /takes` | `session_id`、`beat`、`samples`，返回 `program`、原采样及 `origin`。开放期间同参重投读原拍，异参重投及封录后的录拍均冲突。 |
-| `GET /sessions/{session_id}/takes/{beat}/delivery` | 提取已提交原拍的独立交件，封录后仍可提取。 |
-| `POST /closeouts` | `session_id`，返回 `archive_id`、`program`、`beats` 和 `origins`。封录与归档同事务，重投复领同一快照。 |
+| `POST /blank-beats/prepare` | `session_id`、`beat`、`proposal_id`。为尚未实录的指定拍申请留白资格；接收台持久备妥返回 `200` 与 `ready`，无法确认备妥返回 `202` 与 `pending`。 |
+| `GET /sessions/{session_id}/takes/{beat}/delivery` | 提取已提交原拍的独立交件，封录后仍可提取。正式留白拍的实录交件查询为 `404`。 |
+| `POST /closeouts` | `session_id`，返回 `archive_id`、`program`、`beats` 和 `origins`。封录与归档同事务，重投复领同一快照。指定拍未核实终局时返回 `202` 与 `pending`。 |
 | `GET /archives/{archive_id}` | 按原号取回冻结节目及逐拍索引。 |
 
-`samples` 使用 `{"left":8,"right":5}` 形式。`origin` 携带 `session_id`、`beat`、`take_id`、`proof_id` 和当拍 `binding`。
+`samples` 使用 `{"left":8,"right":5}` 形式。`origin` 携带 `session_id`、`beat`、`take_id`、`proof_id` 和当拍 `binding`。正式留白的出处改为 `kind: "blank"`、`session_id`、`beat`、`proof_id`、`proposal_id` 与 `blank_receipt_id`。
 
 ## 接收端接口
 
 | 请求 | JSON 输入与结果 |
 | --- | --- |
 | `POST /deliveries` | 提交录音端返回的单件对象，返回稳定 `delivery_id`。交件共有版本 `version: 1`、`session_id`、`beat`、`take_id` 与 `kind`。正式 `binding` 件带 `proof_id` 和绑定，`channel` 件带 `channel` 和原始 `sample`，`program` 件带节目值 `program`。 |
-| `POST /listen` | `session_id`、`seat`、`first`、`last`。已签返回 `receipt_id`、有序 `samples` 和 `origins`，同窗重领读取原件。 |
+| `POST /listen` | `session_id`、`seat`、`first`、`last`。已签返回 `receipt_id`、有序 `samples` 和 `origins`，同窗重领读取原件。正式留白以 `0` 进入返听。 |
 | `GET /receipts/{receipt_id}` | 仅凭接收库按原号复领签件。 |
+| `POST /blank-beats/prepare` | 录音台转来的留白申请，凭本库持久备妥，返回与录音台一致的 `ready`。 |
+| `POST /blank-beats/confirm` | `proposal_id`、`request_id`。备妥且仍具留白资格时离线签出，返回 `blank` 与完整 `origin`；已签后按原请求号同参复领，异参或争领返回 `409`。 |
+| `POST /blank-beats/reserve-take` | 录音台补录前裁决指定拍：无申请时 `unmanaged`，可补录时占用并返回 `take_id`，已留白返回 `409`，异参返回 `409`。 |
+| `GET /blank-beats/{proposal_id}` | 读取指定拍申请的当前裁决。 |
+| `GET /blank-beats/session/{session_id}` | 读取该场指定拍是否已终局核实。 |
 
 接收端按正式绑定确立原拍与排演拍位的关系。通道先到时可以暂存，身份吻合且正式绑定到达后才计入证据。接收端可以确认一个席位的整窗时立即签发。本席无所需材料的拍位会待件，合法格式的排演号尚未收到证据时也可提交窗口。格式正确的绑定件和通道件由本机录音员从已提交实录提取和转交。
 

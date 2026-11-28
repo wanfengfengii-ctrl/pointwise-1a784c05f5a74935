@@ -37,6 +37,22 @@ CREATE TABLE IF NOT EXISTS listen_receipts (
     snapshot TEXT NOT NULL,
     UNIQUE (session_id, seat, first_beat, last_beat)
 );
+CREATE TABLE IF NOT EXISTS blank_proposals (
+    session_id TEXT PRIMARY KEY,
+    beat TEXT NOT NULL,
+    proposal_id TEXT NOT NULL UNIQUE,
+    proof_id TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('ready', 'taken', 'blank')),
+    take_id TEXT,
+    reserved_left TEXT,
+    reserved_right TEXT,
+    origin TEXT
+);
+CREATE TABLE IF NOT EXISTS blank_requests (
+    request_id TEXT PRIMARY KEY,
+    proposal_id TEXT NOT NULL,
+    snapshot TEXT NOT NULL
+);
 COMMIT;
 '''
 

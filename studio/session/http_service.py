@@ -9,6 +9,11 @@ from urllib.request import ProxyHandler, Request, build_opener
 
 from studio.archive.closeout import close_session
 from studio.archive.retrieval import read_saved_deliverable
+from studio.blank.listening import (
+    confirm_blank, prepare_blank as prepare_blank_listening, read_proposal,
+    reserve_take, session_status,
+)
+from studio.blank.recording import prepare_blank as prepare_blank_recording
 from studio.listen.delivery import accept_delivery
 from studio.listen.store import connect_listen_store, initialize_listen_store
 from studio.listen.window import request_listen_window
@@ -30,10 +35,21 @@ RECORDING_POST = {
     '/routes': schedule_route_change,
     '/takes': submit_take,
     '/closeouts': close_session,
+    '/blank-beats/prepare': prepare_blank_recording,
 }
-LISTENING_POST = {'/deliveries': accept_delivery, '/listen': request_listen_window}
+LISTENING_POST = {
+    '/deliveries': accept_delivery,
+    '/listen': request_listen_window,
+    '/blank-beats/prepare': prepare_blank_listening,
+    '/blank-beats/confirm': confirm_blank,
+    '/blank-beats/reserve-take': reserve_take,
+}
 PART_NAMES = ('program', 'binding', 'left', 'right')
 MAX_JSON_BODY = 65536
+# Handlers that need the configured peer studio and therefore receive its URL.
+PEER_HANDLERS = {
+    submit_take, close_session, prepare_blank_recording,
+}
 
 
 def _unique_json_fields(pairs):
@@ -88,8 +104,12 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         handler = handlers.get(path)
         if handler is None:
             raise StudioError(404, 'route_not_found')
-        result = handler(self.server.db_path, self._read_json())
-        status = 202 if path == '/listen' and result['status'] == 'pending' else 200
+        body = self._read_json()
+        if handler in PEER_HANDLERS:
+            result = handler(self.server.db_path, body, self.server.peer_url)
+        else:
+            result = handler(self.server.db_path, body)
+        status = 202 if isinstance(result, dict) and result.get('status') == 'pending' else 200
         return status, result
 
     def _get_recording(self, segments):
@@ -116,6 +136,10 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
         if len(segments) == 2 and segments[0] == 'receipts':
             with closing(connect_listen_store(self.server.db_path)) as db:
                 return 200, read_saved_deliverable(db, 'receipts', segments[1])
+        if len(segments) == 2 and segments[0] == 'blank-beats':
+            return 200, read_proposal(self.server.db_path, segments[1])
+        if len(segments) == 3 and segments[:2] == ['blank-beats', 'session']:
+            return 200, session_status(self.server.db_path, segments[2])
         raise StudioError(404, 'route_not_found')
 
     def _run(self, endpoint):
@@ -135,14 +159,15 @@ class StudioRequestHandler(BaseHTTPRequestHandler):
 
 
 class StudioHTTPServer(ThreadingHTTPServer):
-    def __init__(self, role, db_path, port):
+    def __init__(self, role, db_path, port, peer_url=None):
         self.role = role
         self.db_path = db_path
+        self.peer_url = peer_url
         super().__init__(('127.0.0.1', port), StudioRequestHandler)
 
 
-def _serve(role, db_path, port):
-    with StudioHTTPServer(role, db_path, port) as server:
+def _serve(role, db_path, port, peer_url=None):
+    with StudioHTTPServer(role, db_path, port, peer_url) as server:
         print(f'READY {server.server_port}', flush=True)
         try:
             server.serve_forever()
@@ -150,14 +175,14 @@ def _serve(role, db_path, port):
             pass
 
 
-def serve_recording(db_path, port=0):
+def serve_recording(db_path, port=0, peer_url=None):
     initialize_production_store(db_path)
-    _serve('recording', db_path, port)
+    _serve('recording', db_path, port, peer_url)
 
 
-def serve_listening(db_path, port=0):
+def serve_listening(db_path, port=0, peer_url=None):
     initialize_listen_store(db_path)
-    _serve('listening', db_path, port)
+    _serve('listening', db_path, port, peer_url)
 
 
 def json_request(url, payload=None):
@@ -209,6 +234,7 @@ def main(argv=None):
         command = commands.add_parser(role)
         command.add_argument('--db', required=True)
         command.add_argument('--port', type=_port, default=0)
+        command.add_argument('--peer-url')
         command.set_defaults(serve=serve)
     relay = commands.add_parser('relay')
     relay.add_argument('--recording-port', type=_port, required=True)
@@ -218,7 +244,7 @@ def main(argv=None):
     relay.add_argument('--part', choices=PART_NAMES, action='append')
     args = parser.parse_args(argv)
     if args.role != 'relay':
-        args.serve(args.db, args.port)
+        args.serve(args.db, args.port, getattr(args, 'peer_url', None))
         return 0
     try:
         result = relay_take_delivery(

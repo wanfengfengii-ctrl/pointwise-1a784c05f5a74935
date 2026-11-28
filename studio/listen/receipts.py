@@ -32,7 +32,7 @@ def sign_listen_receipt(db, window, evidence):
         raise StudioError(409, 'incomplete_listen_evidence')
     receipt = ListenReceipt(
         new_identifier('receipt'), window.session_id, window.seat, window.first, window.last,
-        evidence.samples, tuple(origin.as_dict() for origin in evidence.origins),
+        evidence.samples, tuple(dict(origin) for origin in evidence.origins),
     )
     snapshot = receipt.as_dict()
     db.execute(

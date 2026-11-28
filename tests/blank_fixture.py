@@ -29,6 +29,12 @@ class RelayHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    def _safe_error(self, status):
+        try:
+            self.send_error(status)
+        except OSError:
+            pass
+
     def do_GET(self):
         self.forward()
 
@@ -48,7 +54,7 @@ class RelayHandler(BaseHTTPRequestHandler):
         with self.server.lock:
             target_port = self.server.target_port
         if target_port is None:
-            self.send_error(502)
+            self._safe_error(502)
             return
         headers = {"Content-Type": "application/json"} if body is not None else {}
         try:
@@ -59,7 +65,7 @@ class RelayHandler(BaseHTTPRequestHandler):
                     status = reply.status
                     content_type = reply.getheader("Content-Type", "application/json")
         except (OSError, HTTPException):
-            self.send_error(502)
+            self._safe_error(502)
             return
         if fault is not None:
             fault.forwarded.set()
