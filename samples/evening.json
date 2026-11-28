@@ -1,0 +1,11 @@
+{
+  "title": "晚班电车",
+  "proof": {"label": "首场左右试声", "samples": {"left": 8, "right": 8}},
+  "initial_binding": {"left": "甲", "right": "乙"},
+  "next_binding": {"left": "乙", "right": "甲"},
+  "takes": [
+    {"beat": 1, "samples": {"left": 8, "right": 8}},
+    {"beat": 2, "samples": {"left": 8, "right": 5}}
+  ],
+  "held_part": "left"
+}
